@@ -1,0 +1,115 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<script src="mg.js"></script>
+<script src="beat-kit.js"></script>
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; }
+  body { font-family: var(--font, Inter, "SF Pro Display", -apple-system, "Helvetica Neue", Arial, sans-serif); }
+  #bg { position: absolute; inset: 0; }
+  #echo, #word, #ghost { position: absolute; left: 0; right: 0; top: 50%; text-align: center; white-space: nowrap; font-weight: 900; letter-spacing: -.035em; line-height: 1; }
+  #echo { color: transparent; -webkit-text-stroke: 3px var(--c1); opacity: .25; }
+  #word span.hl { position: relative; display: inline-block; padding: 0 .12em; }
+  #word span.hl::before { content: ''; position: absolute; left: 0; right: 0; top: 12%; bottom: 4%; background: var(--hl); z-index: -1; transform-origin: 0 50%; transform: scaleX(var(--hls, 1)) skewX(-8deg); border-radius: .05em; }
+  #line { position: absolute; left: 6%; right: 6%; top: 50%; display: flex; flex-wrap: wrap; justify-content: center; gap: 0 .28em; font-weight: 900; letter-spacing: -.03em; line-height: 1.05; }
+  #line span { display: inline-block; }
+  #meter { position: absolute; left: 50%; bottom: 7%; display: flex; gap: 14px; transform: translateX(-50%); }
+  #meter i { width: 46px; height: 6px; border-radius: 3px; display: block; background: rgba(255,255,255,.18); }
+</style></head>
+<body>
+<div id="bg"></div><div id="echo"></div><div id="ghost"></div><div id="word"></div><div id="line"></div><div id="meter"><i></i><i></i><i></i><i></i></div>
+<script>
+(function () {
+  const S = BK.S, W = BK.W, H = BK.H;
+  if (S.font) document.documentElement.style.setProperty('--font', S.font + ', Inter, -apple-system, Arial, sans-serif');
+  const cols = BK.colors(['#ffffff', '#ffd400', '#ff4fa3', '#22d3ee']);
+  const bgc = S.background || '#0b0b10';
+  const ink = S.textColor || '#ffffff';
+  const up = S.uppercase !== false;
+  const mode = S.mode || 'single';
+  const bgEl = document.getElementById('bg'), echo = document.getElementById('echo'), word = document.getElementById('word'), ghost = document.getElementById('ghost');
+  const line = document.getElementById('line'), meter = document.getElementById('meter');
+  document.documentElement.style.setProperty('--c1', cols[1 % cols.length]);
+  if (S.meter === false) meter.style.display = 'none';
+  const baseSize = S.size || Math.min(W, H) * 0.26;
+  let hits = [];
+
+  function plan() {
+    const A = BK.A;
+    const raw = (S.words || ['MAKE', 'IT', 'MOVE', 'ON', 'THE', 'BEAT']).map(w => typeof w === 'string' ? { text: w } : Object.assign({}, w));
+    // phrases: "/" items split phrases in build mode
+    let beat = S.startBeat != null ? S.startBeat : (A.beats.length > 1 && A.beats[0] < 0.05 ? 0 : 0);
+    const every = S.every || 1;
+    let phrase = 0, k = 0;
+    raw.forEach((w, i) => {
+      if (w.text === '/') { phrase++; return; }
+      let bIdx = w.beat != null ? w.beat : (S.beats && S.beats[k] != null ? S.beats[k] : beat);
+      beat = bIdx + (w.every || every);
+      w.beatIdx = bIdx; w.t = BK.beatTime(bIdx); w.phrase = S.phraseLength ? Math.floor(k / S.phraseLength) : phrase; w.k = k++;
+      w.down = BK.isDownbeat(bIdx);
+      hits.push(w);
+    });
+    hits.sort((a, b) => a.t - b.t);
+  }
+  function fit(el, text, size) {
+    el.style.fontSize = size + 'px'; el.textContent = text;
+    const w = el.scrollWidth; const max = W * 0.86;
+    return w > max ? size * max / w : size;
+  }
+
+  window.MG = {
+    ready: BK.ready.then(plan),
+    get duration() { return BK.duration(); },
+    seek(t) {
+      const dur = BK.duration(), env = BK.envelope(t, dur);
+      const bass = BK.feature('bass', t), p = BK.pulse(t, 0.14);
+      // background breathes with the bass
+      if (!S.alpha) bgEl.style.background = `radial-gradient(80% 80% at 50% 50%, ${BK.mix(bgc, cols[2 % cols.length], 0.10 + 0.16 * bass)}, ${bgc})`;
+      // meter: which beat of the bar
+      const bi = BK.beatIndex(t), bar = ((bi - (BK.A.barPhase || 0)) % 4 + 4) % 4;
+      [...meter.children].forEach((el, i) => { const on = bi >= 0 && i <= bar; el.style.background = on ? (i === bar ? cols[1 % cols.length] : 'rgba(255,255,255,.55)') : 'rgba(255,255,255,.18)'; el.style.transform = i === bar ? `scaleY(${1 + 0.8 * p})` : 'none'; });
+      meter.style.opacity = env;
+      let cur = -1; for (let i = 0; i < hits.length; i++) if (t >= hits[i].t - 0.001) cur = i;
+      echo.textContent = ''; ghost.textContent = ''; word.innerHTML = ''; line.innerHTML = '';
+      if (cur < 0) return;
+      const h = hits[cur], age = t - h.t;
+      const color = h.color || (h.down ? cols[1 % cols.length] : ink);
+      if (mode === 'build') {
+        const ph = hits.filter((x, i) => x.phrase === h.phrase && i <= cur);
+        const size = (S.size || Math.min(W, H) * 0.15);
+        line.style.fontSize = size + 'px';
+        line.innerHTML = ph.map((x, i) => {
+          const a = t - x.t, s = mg.clamp(mg.spring(t, x.t, 22, 9));
+          const last = i === ph.length - 1;
+          const c = x.color || (x.down ? cols[1 % cols.length] : ink);
+          return `<span style="color:${c};opacity:${mg.clamp(a / 0.05)};transform:translateY(${(1 - s) * 0.35 * size}px) scale(${mg.lerp(1.5, 1, s)});filter:blur(${Math.max(0, 6 - a * 90).toFixed(2)}px)${last ? `;text-shadow:0 0 ${40 * BK.pulse(t, 0.2)}px ${BK.rgba(cols[1 % cols.length], .6)}` : ''}">${(up ? x.text.toUpperCase() : x.text).replace(/</g, '&lt;')}</span>`;
+        }).join('');
+        line.style.transform = `translateY(-50%) scale(${1 + 0.03 * p})`; line.style.opacity = env;
+        return;
+      }
+      const text = up ? h.text.toUpperCase() : h.text;
+      const size = fit(word, text, h.size || baseSize * (h.down ? 1.12 : 1));
+      const s = mg.clamp(mg.spring(t, h.t, 20, 8)), q = mg.clamp(age / 0.045);
+      const rot = (h.k % 2 ? 1 : -1) * (S.tilt != null ? S.tilt : 3) * (1 - s);
+      word.style.fontSize = size + 'px';
+      word.style.color = h.down && S.highlight !== false ? '#0b0b10' : color;
+      word.innerHTML = h.down && S.highlight !== false ? `<span class="hl" style="--hl:${color};--hls:${mg.ease.outExpo(mg.clamp(age / 0.18))}">${text.replace(/</g, '&lt;')}</span>` : text.replace(/</g, '&lt;');
+      word.style.opacity = q * env;
+      word.style.transform = `translateY(-50%) translateY(${(1 - s) * 0.18 * size}px) scale(${mg.lerp(1.45, 1, s) * (1 + 0.035 * p)}) rotate(${rot}deg)`;
+      word.style.filter = age < 0.1 ? `blur(${(8 * (1 - age / 0.1)).toFixed(2)}px)` : 'none';
+      // big outlined echo behind
+      echo.style.fontSize = size + 'px'; echo.textContent = text;
+      echo.style.transform = `translateY(-50%) scale(${1.25 + 0.5 * mg.ease.outCubic(mg.clamp(age / 0.6))})`;
+      echo.style.opacity = 0.35 * (1 - mg.clamp(age / 0.6)) * env;
+      // ghost of the previous word
+      const prev = hits[cur - 1];
+      if (prev && age < 0.14) {
+        const pt = up ? prev.text.toUpperCase() : prev.text;
+        ghost.style.fontSize = fit(ghost, pt, prev.size || baseSize) + 'px'; ghost.textContent = pt;
+        ghost.style.color = prev.color || ink; ghost.style.opacity = 0.35 * (1 - age / 0.14) * env;
+        ghost.style.transform = `translateY(-50%) scale(${1 + age * 1.5})`;
+      }
+    }
+  };
+})();
+</script>
+</body></html>

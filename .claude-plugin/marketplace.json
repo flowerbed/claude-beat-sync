@@ -1,0 +1,7 @@
+{
+  "name": "claude-beat-sync",
+  "owner": { "name": "AI Samson" },
+  "plugins": [
+    { "name": "beat-sync", "source": "./", "description": "Beat-synced, audio-reactive motion graphics (pulse, lyric hits, spectrum bars, beat cuts) rendered with the original audio." }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "template": "pulse",
+  "audio": "assets/demo-120bpm.mp3",
+  "analysis": "analysis.json",
+  "title": "DROP",
+  "subtitle": "120 BPM · beat sync",
+  "colors": ["#7c5cff", "#22d3ee", "#ff4fa3"]
+}

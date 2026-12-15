@@ -1,0 +1,8 @@
+{
+  "template": "bars",
+  "audio": "assets/demo-120bpm.mp3",
+  "analysis": "analysis.json",
+  "title": "Synthetic Groove",
+  "artist": "Made with ffmpeg · 120 BPM",
+  "colors": ["#22d3ee", "#7c5cff", "#ff4fa3"]
+}

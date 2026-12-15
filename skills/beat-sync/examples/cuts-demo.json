@@ -1,0 +1,15 @@
+{
+  "template": "cuts",
+  "audio": "assets/demo-120bpm.mp3",
+  "analysis": "analysis.json",
+  "every": 2,
+  "transition": "cut",
+  "cards": [
+    { "text": "NEW", "color": "#ff3b5c" },
+    { "text": "DROP", "color": "#ffd400" },
+    { "text": "Out now", "sub": "Friday · 9pm", "image": "assets/abstract-1.jpg" },
+    { "text": "LOUD", "color": "#1f6bff" },
+    { "text": "Beat sync", "sub": "made with Claude", "image": "assets/abstract-2.jpg" },
+    { "text": "GO", "color": "#111111", "textColor": "#ffd400" }
+  ]
+}

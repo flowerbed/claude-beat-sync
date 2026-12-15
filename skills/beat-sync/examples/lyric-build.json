@@ -1,0 +1,11 @@
+{
+  "template": "lyric-hits",
+  "audio": "assets/demo-120bpm.mp3",
+  "analysis": "analysis.json",
+  "mode": "build",
+  "words": ["Claude", "can", "now", "/", "hear", "the", "music", "/", "and", "move", "with", "it", "/", "every", "single", "beat"],
+  "startBeat": 0,
+  "every": 1,
+  "colors": ["#ffffff", "#7cf5c4", "#22d3ee"],
+  "background": "#06131a"
+}

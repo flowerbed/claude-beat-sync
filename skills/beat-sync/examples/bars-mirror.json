@@ -1,0 +1,12 @@
+{
+  "template": "bars",
+  "audio": "assets/demo-120bpm.mp3",
+  "analysis": "analysis.json",
+  "style": "mirror",
+  "bars": 64,
+  "kicker": "Episode 12",
+  "title": "The Beat Lab",
+  "artist": "Podcast intro",
+  "colors": ["#ffd400", "#ff7a00", "#ff2d55"],
+  "background": "#0f0a06"
+}

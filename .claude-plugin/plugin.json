@@ -1,0 +1,8 @@
+{
+  "name": "beat-sync",
+  "version": "1.0.0",
+  "description": "Audio-reactive, beat-synced motion graphics: analyse any track (tempo, beats, downbeats, bass, spectrum) and render pulses, lyric hits, spectrum bars or beat cuts to MP4 with the audio muxed back in.",
+  "author": { "name": "AI Samson" },
+  "license": "MIT",
+  "keywords": ["motion-graphics", "beat-sync", "audio-reactive", "music-visualizer", "bpm", "kinetic-typography", "video", "ffmpeg"]
+}

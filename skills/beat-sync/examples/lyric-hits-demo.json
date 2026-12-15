@@ -1,0 +1,8 @@
+{
+  "template": "lyric-hits",
+  "audio": "assets/demo-120bpm.mp3",
+  "analysis": "analysis.json",
+  "words": ["Every", "word", "lands", "on", "the", "beat", "no", "keyframes", "just", "music", "and", "code", "turn", "it", "up", "loud", "beat", "sync", "made", "easy"],
+  "colors": ["#ffffff", "#ffd400", "#ff4fa3"],
+  "background": "#0d0b14"
+}

@@ -1,0 +1,14 @@
+{
+  "template": "cuts",
+  "audio": "assets/demo-120bpm.mp3",
+  "analysis": "analysis.json",
+  "every": 1,
+  "transition": "whip",
+  "counter": false,
+  "cards": [
+    { "text": "3", "color": "#00d49a" },
+    { "text": "2", "color": "#7c5cff" },
+    { "text": "1", "color": "#ff7a00" },
+    { "text": "Let's go", "sub": "season two", "image": "assets/abstract-3.jpg" }
+  ]
+}

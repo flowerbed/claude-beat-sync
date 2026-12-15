@@ -1,0 +1,87 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<script src="mg.js"></script>
+<script src="beat-kit.js"></script>
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; }
+  body { font-family: var(--font, Inter, "SF Pro Display", -apple-system, "Helvetica Neue", Arial, sans-serif); }
+  #stage { position: absolute; inset: 0; overflow: hidden; }
+  .card { position: absolute; inset: 0; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .card .img { position: absolute; inset: 0; background-size: cover; background-position: center; }
+  .card .shade { position: absolute; inset: 0; background: radial-gradient(70% 70% at 50% 50%, rgba(0,0,0,.05), rgba(0,0,0,.45)); }
+  .card .tx { position: relative; text-align: center; padding: 0 6%; }
+  .card h1 { margin: 0; font-weight: 900; letter-spacing: -.035em; line-height: .95; }
+  .card p { margin: .9em 0 0; font-weight: 600; letter-spacing: .3em; text-transform: uppercase; opacity: .85; }
+  .card .num { position: absolute; left: 5%; bottom: 6%; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: .12em; opacity: .75; }
+  .card .bar { position: absolute; right: 5%; bottom: 6.6%; display: flex; gap: 8px; }
+  .card .bar i { width: 34px; height: 5px; border-radius: 3px; display: block; background: currentColor; }
+  #flash { position: absolute; inset: 0; background: #fff; pointer-events: none; }
+</style></head>
+<body><div id="stage"></div><div id="flash"></div>
+<script>
+(function () {
+  const S = BK.S, W = BK.W, H = BK.H;
+  if (S.font) document.documentElement.style.setProperty('--font', S.font + ', Inter, -apple-system, Arial, sans-serif');
+  const stage = document.getElementById('stage'), flash = document.getElementById('flash');
+  const palette = BK.colors(['#ff3b5c', '#ffd400', '#1f6bff', '#00d49a', '#111111', '#ff7a00']);
+  const cards = (S.cards && S.cards.length ? S.cards : palette.map((c, i) => ({ color: c, text: S.text ? S.text[i % S.text.length] : '' })))
+    .map(c => typeof c === 'string' ? (c[0] === '#' ? { color: c } : { text: c }) : c);
+  const every = S.every || 2;
+  const trans = S.transition || 'cut';   // cut | whip | zoom
+  const M = Math.min(W, H);
+  const lum = hex => { try { const [r, g, b] = BK.hexToRgb(hex); return (0.299 * r + 0.587 * g + 0.114 * b) / 255; } catch (e) { return 0; } };
+  let cuts = [];
+
+  function cardHTML(c, i, t, start, nextStart, cutBeat) {
+    const bg = c.color || palette[i % palette.length];
+    const ink = c.textColor || (c.image ? '#fff' : (lum(bg) > 0.6 ? '#111' : '#fff'));
+    const age = t - start;
+    const s = mg.clamp(mg.spring(t, start, 18, 8));
+    const p = BK.pulse(t, 0.14);                     // bump on every beat inside the card
+    const kb = 1.08 - 0.08 * mg.clamp((t - start) / Math.max(0.5, nextStart - start)); // ken burns push-out
+    const img = c.image ? `<div class="img" style="background-image:url('${new URL(c.image, S.specDir || location.href).href}');transform:scale(${kb + 0.02 * p})"></div><div class="shade"></div>` : '';
+    const size = c.size || (c.text && c.text.length > 10 ? M * 0.13 : M * 0.2);
+    const bars = Array.from({ length: every }, (_, k) => `<i style="opacity:${BK.beatIndex(t) - cutBeat >= k ? 1 : .3}"></i>`).join('');
+    return `<div class="card" style="background:${bg};color:${ink}">${img}
+      <div class="tx" style="transform:translateY(${(1 - s) * 40}px) scale(${mg.lerp(1.35, 1, s) * (1 + 0.04 * p)});opacity:${mg.clamp(age / 0.04)}">
+        ${c.text ? `<h1 style="font-size:${size}px">${String(c.text).replace(/</g, '&lt;')}</h1>` : ''}${c.sub ? `<p style="font-size:${M * 0.024}px">${String(c.sub).replace(/</g, '&lt;')}</p>` : ''}</div>
+      ${S.counter !== false ? `<div class="num" style="font-size:${M * 0.022}px">${String((i % cards.length) + 1).padStart(2, '0')} / ${String(cards.length).padStart(2, '0')}</div><div class="bar">${bars}</div>` : ''}</div>`;
+  }
+
+  window.MG = {
+    ready: BK.ready.then(() => {
+      const A = BK.A, start = S.startBeat || 0;
+      const total = A.beats.length + 64;
+      for (let b = start, k = 0; b < total; b += every, k++) { const tb = BK.beatTime(b); if (tb > BK.duration() + 1) break; cuts.push({ beat: b, t: k === 0 && !S.startBeat ? Math.min(tb, 0) : tb, card: k % cards.length }); }
+      // preload images so the first frames are not blank
+      return Promise.all(cards.filter(c => c.image).map(c => new Promise(r => { const im = new Image(); im.onload = im.onerror = r; im.src = new URL(c.image, S.specDir || location.href).href; })));
+    }),
+    get duration() { return BK.duration(); },
+    seek(t) {
+      const dur = BK.duration(), env = BK.envelope(t, dur);
+      let ci = 0; for (let i = 0; i < cuts.length; i++) if (t >= cuts[i].t - (trans === 'whip' ? 0.09 : 0)) ci = i;
+      const cur = cuts[ci], next = cuts[ci + 1];
+      const nextT = next ? next.t : dur;
+      let html = '';
+      const age = t - cur.t;
+      if (trans === 'whip' && ci > 0 && age < 0.09) {
+        // previous card whips out to the left while the new one whips in
+        const k = mg.ease.inOutCubic(mg.clamp((age + 0.09) / 0.18));
+        const prev = cuts[ci - 1];
+        html += `<div style="position:absolute;inset:0;transform:translateX(${-k * 100}%) skewX(${k * 8}deg);filter:blur(${10 * Math.sin(k * Math.PI)}px)">${cardHTML(cards[prev.card], prev.card, t, prev.t, cur.t, prev.beat)}</div>`;
+        html += `<div style="position:absolute;inset:0;transform:translateX(${(1 - k) * 100}%) skewX(${(1 - k) * 8}deg);filter:blur(${10 * Math.sin(k * Math.PI)}px)">${cardHTML(cards[cur.card], cur.card, t, cur.t, nextT, cur.beat)}</div>`;
+      } else if (trans === 'whip' && age >= 0.09 || trans !== 'whip') {
+        const z = trans === 'zoom' ? mg.lerp(1.25, 1, mg.ease.outExpo(mg.clamp(age / 0.35))) : 1 + 0.05 * Math.exp(-Math.max(0, age) / 0.12);
+        const shake = Math.exp(-Math.max(0, age) / 0.08) * (S.shake != null ? S.shake : 10);
+        html += `<div style="position:absolute;inset:0;transform:translate(${(mg.rand(ci * 3) - .5) * shake}px, ${(mg.rand(ci * 3 + 1) - .5) * shake}px) scale(${z})">${cardHTML(cards[cur.card], cur.card, t, cur.t, nextT, cur.beat)}</div>`;
+      } else {
+        html += cardHTML(cards[cur.card], cur.card, t, cur.t, nextT, cur.beat);
+      }
+      stage.innerHTML = html;
+      stage.style.opacity = env;
+      flash.style.opacity = S.flash === false || ci === 0 ? 0 : (0.35 * Math.exp(-Math.max(0, age) / 0.06)) * env;
+    }
+  };
+})();
+</script>
+</body></html>

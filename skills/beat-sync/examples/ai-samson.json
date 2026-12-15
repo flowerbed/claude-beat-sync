@@ -1,0 +1,32 @@
+{
+  "template": "lyric-hits",
+  "audio": "assets/demo-120bpm.mp3",
+  "analysis": "analysis.json",
+  "mode": "build",
+  "words": [
+    "Ten",
+    "free",
+    "repos",
+    "/",
+    "one",
+    "motion",
+    "designer",
+    "/",
+    "AI",
+    "Samson",
+    "made",
+    "these",
+    "/",
+    "Now",
+    "go",
+    "build"
+  ],
+  "startBeat": 0,
+  "every": 1,
+  "colors": [
+    "#ffffff",
+    "#E3E302"
+  ],
+  "background": "#0a0a0a",
+  "font": "Poppins"
+}
